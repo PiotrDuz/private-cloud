@@ -372,9 +372,6 @@
       or (k0s_running_worker_profile.content | b64decode | from_yaml).resolvConf | default('') != k0s_kubelet_resolv_conf
       or (k0s_running_worker_profile.content | b64decode | from_yaml).podPidsLimit | default(0) != k0s_pod_pids_limit
 
-- name: Validate the installed k0s node and storage
-  ansible.builtin.include_tasks: ../validation/main.yml
-
 - name: Ensure the runtime kubeconfig directory is root-only
   ansible.builtin.file:
     path: "{{ k0s_kubeconfig_path | dirname }}"
@@ -403,6 +400,13 @@
     kubeconfig: "{{ k0s_kubeconfig_path }}"
     state: present
     definition: "{{ lookup('template', 'namespace.yml.j2') | from_yaml_all | list }}"
+  register: k0s_namespaces_applied
+  retries: 30
+  delay: 10
+  until: k0s_namespaces_applied is succeeded
+
+- name: Validate the installed k0s node and storage
+  ansible.builtin.include_tasks: ../validation/main.yml
 
 - name: Expose the runtime kubeconfig path to subsequent roles
   ansible.builtin.set_fact:

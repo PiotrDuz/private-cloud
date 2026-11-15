@@ -68,23 +68,19 @@
   when: private_cloud.stages.networking | bool
 
 - name: Read the Pod Security Admission labels of the managed namespaces
-  kubernetes.core.k8s_info:
-    kubeconfig: "{{ k0s_kubeconfig_path }}"
-    api_version: v1
-    kind: Namespace
-    name: "{{ item }}"
+  ansible.builtin.command: "{{ k0s_binary_path }} kubectl get namespace {{ item }} -o json"
   loop: [ "{{ k0s_namespace }}", media, edge, network-access, dns-system, observability ]
   register: k0s_validation_namespaces
+  changed_when: false
 
 - name: Require baseline auditing on every managed namespace
   ansible.builtin.assert:
     that:
-      - item.resources | length == 1
-      - item.resources[0].metadata.labels['pod-security.kubernetes.io/enforce'] | default('') == 'privileged'
-      - item.resources[0].metadata.labels['pod-security.kubernetes.io/enforce-version'] | default('') == k0s_pod_security_version
-      - item.resources[0].metadata.labels['pod-security.kubernetes.io/audit'] | default('') == 'baseline'
-      - item.resources[0].metadata.labels['pod-security.kubernetes.io/audit-version'] | default('') == k0s_pod_security_version
-      - "'pod-security.kubernetes.io/warn' not in item.resources[0].metadata.labels"
+      - (item.stdout | from_json).metadata.labels['pod-security.kubernetes.io/enforce'] | default('') == 'privileged'
+      - (item.stdout | from_json).metadata.labels['pod-security.kubernetes.io/enforce-version'] | default('') == k0s_pod_security_version
+      - (item.stdout | from_json).metadata.labels['pod-security.kubernetes.io/audit'] | default('') == 'baseline'
+      - (item.stdout | from_json).metadata.labels['pod-security.kubernetes.io/audit-version'] | default('') == k0s_pod_security_version
+      - "'pod-security.kubernetes.io/warn' not in (item.stdout | from_json).metadata.labels"
     fail_msg: Namespace {{ item.item }} does not carry the Pod Security Admission labels.
   loop: "{{ k0s_validation_namespaces.results }}"
   loop_control: {label: "{{ item.item }}"}
