@@ -29,19 +29,21 @@ ZFS = command_path("zfs")
 ZPOOL = command_path("zpool")
 POOL_NAME = "tank"
 SECURE_DATASET = "tank/secure"
+BACKUP_DATASET = "tank/secure/backup"
+BACKUP_SNAPSHOT_PREFIX = "zrepl_"
+# zrepl moves this bookmark on the sending side after each successful pull.
+BACKUP_CURSOR_PREFIX = "zrepl_CURSOR_G_"
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--inventory", required=True)
-    parser.add_argument("mode", choices=("metrics", "snapshots"))
+    parser.add_argument("mode", choices=("metrics", "snapshots", "backup"))
     args = parser.parse_args()
 
     try:
         collector = Collector(load_inventory(args.inventory))
-        result = (
-            collector.metrics() if args.mode == "metrics" else collector.snapshots()
-        )
+        result = getattr(collector, args.mode)()
     except Exception as error:
         log_collector_errors(f"zfs-{args.mode}", [f"collector failed: {error}"])
         raise
@@ -547,6 +549,57 @@ class Collector:
             "total_count": sum(item["count"] for item in datasets.values()),
             "datasets": datasets,
             "missing_datasets": self.missing_datasets,
+            "error_count": len(self.errors),
+            "errors": self.errors,
+        }
+
+    def backup(self):
+        generated_at = int(time.time())
+        datasets = {}
+        for entry in self.inventory:
+            dataset_name = entry["dataset"]
+            if not dataset_name.startswith(BACKUP_DATASET + "/"):
+                continue
+            output = self.run(
+                [
+                    ZFS,
+                    "list",
+                    "-H",
+                    "-p",
+                    "-d",
+                    "1",
+                    "-t",
+                    "snapshot,bookmark",
+                    "-o",
+                    "name,creation",
+                    dataset_name,
+                ],
+                required=entry["required"],
+            )
+            newest_snapshot = 0
+            newest_cursor = 0
+            for line in output.splitlines():
+                fields = line.split("\t")
+                creation = self.number(fields[1]) if len(fields) == 2 else None
+                if not isinstance(creation, int):
+                    continue
+                if fields[0].startswith(dataset_name + "@" + BACKUP_SNAPSHOT_PREFIX):
+                    newest_snapshot = max(newest_snapshot, creation)
+                elif fields[0].startswith(dataset_name + "#" + BACKUP_CURSOR_PREFIX):
+                    newest_cursor = max(newest_cursor, creation)
+            datasets[dataset_name] = {
+                "snapshot_age": generated_at - newest_snapshot if newest_snapshot else -1,
+                "replication_age": generated_at - newest_cursor if newest_cursor else -1,
+            }
+
+        ages = list(datasets.values())
+        return {
+            "generated_at": generated_at,
+            "datasets": datasets,
+            "snapshot_age": max((item["snapshot_age"] for item in ages), default=0),
+            "replication_age": max((item["replication_age"] for item in ages), default=0),
+            "missing_snapshots": sum(item["snapshot_age"] < 0 for item in ages),
+            "missing_replications": sum(item["replication_age"] < 0 for item in ages),
             "error_count": len(self.errors),
             "errors": self.errors,
         }

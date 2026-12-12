@@ -2,7 +2,7 @@
 - name: Require the supported public schema version
   ansible.builtin.assert:
     that:
-      - schema_version == 19
+      - schema_version == 20
     fail_msg: Public configuration schema version is unsupported
 
 - name: Require supported Debian-family target
@@ -21,14 +21,14 @@
   ansible.builtin.assert:
     that:
       - private_cloud is mapping
-      - (private_cloud.keys() | list | difference(['stages', 'storage', 'k0s', 'networking', 'media', 'postgres', 'meilisearch', 'tika', 'bleve', 'onlyoffice', 'opencloud', 'grist', 'manticore', 'redis_affine', 'affine', 'immich', 'stalwart', 'zabbix', 'logging', 'notifications', 'boot_integrity']) | length) == 0
-      - (['stages', 'storage', 'k0s', 'networking', 'media', 'postgres', 'meilisearch', 'tika', 'bleve', 'onlyoffice', 'opencloud', 'grist', 'manticore', 'redis_affine', 'affine', 'immich', 'stalwart', 'zabbix', 'logging', 'notifications', 'boot_integrity'] | difference(private_cloud.keys() | list) | length) == 0
+      - (private_cloud.keys() | list | difference(['stages', 'storage', 'k0s', 'networking', 'media', 'postgres', 'meilisearch', 'tika', 'bleve', 'onlyoffice', 'opencloud', 'grist', 'manticore', 'redis_affine', 'affine', 'immich', 'stalwart', 'zabbix', 'logging', 'notifications', 'boot_integrity', 'backup']) | length) == 0
+      - (['stages', 'storage', 'k0s', 'networking', 'media', 'postgres', 'meilisearch', 'tika', 'bleve', 'onlyoffice', 'opencloud', 'grist', 'manticore', 'redis_affine', 'affine', 'immich', 'stalwart', 'zabbix', 'logging', 'notifications', 'boot_integrity', 'backup'] | difference(private_cloud.keys() | list) | length) == 0
     fail_msg: Public configuration has missing or unknown sections
 
 - name: Require exact nested public schema
   ansible.builtin.assert:
     that:
-      - (private_cloud.stages.keys() | list | sort) == ['affine', 'bleve', 'boot_integrity', 'grist', 'immich', 'intel_gpu', 'k0s', 'logging', 'manticore', 'media', 'meilisearch', 'networking', 'notifications', 'onlyoffice', 'opencloud', 'postgres', 'redis_affine', 'stalwart', 'tika', 'zabbix_agent', 'zabbix_server', 'zfs']
+      - (private_cloud.stages.keys() | list | sort) == ['affine', 'backup', 'bleve', 'boot_integrity', 'grist', 'immich', 'intel_gpu', 'k0s', 'logging', 'manticore', 'media', 'meilisearch', 'networking', 'notifications', 'onlyoffice', 'opencloud', 'postgres', 'redis_affine', 'stalwart', 'tika', 'zabbix_agent', 'zabbix_server', 'zfs']
       - (private_cloud.storage.keys() | list | sort) == ['arc_max', 'disks']
       - (private_cloud.k0s.keys() | list | sort) == ['config_quota', 'ephemeral_quota', 'host_reserve_ram', 'images_quota']
       - (private_cloud.networking.keys() | list | sort) == ['acme_email', 'amneziawg', 'cloudflare_zone_id', 'cluster_dns_ip', 'homepage_hostname', 'lan_dns_cluster_ip', 'lan_only_records', 'local_network_cidrs', 'managed_records', 'pod_cidr', 'public_ip_url', 'service_cidr', 'storage_size', 'traefik_cluster_ip', 'traefik_internal_ip', 'zabbix_hostname']
@@ -52,6 +52,7 @@
       - (private_cloud.logging.keys() | list | sort) == ['alloy_max_ram', 'alloy_storage_size', 'hostname', 'openobserve_max_ram', 'openobserve_storage_size', 'retention_days']
       - (private_cloud.notifications.keys() | list) == ['from_address']
       - (private_cloud.boot_integrity.keys() | list | sort) == ['extra_drivers', 'extra_pcrs', 'gateway_ip', 'host_address', 'interface']
+      - (private_cloud.backup.keys() | list | sort) == ['listen_address', 'listen_port']
     fail_msg: Public configuration has missing or unknown nested keys
 
 - name: Require a valid dataset catalog
@@ -169,7 +170,7 @@
     that:
       - private_cloud.stages[item] is boolean
     fail_msg: Every stage flag must be Boolean
-  loop: [zfs, boot_integrity, k0s, networking, media, intel_gpu, postgres, meilisearch, stalwart, tika, bleve, onlyoffice, opencloud, grist, manticore, redis_affine, affine, immich, logging, notifications, zabbix_server, zabbix_agent]
+  loop: [zfs, boot_integrity, k0s, networking, media, intel_gpu, postgres, meilisearch, stalwart, tika, bleve, onlyoffice, opencloud, grist, manticore, redis_affine, affine, immich, logging, notifications, zabbix_server, zabbix_agent, backup]
 
 - name: Require stage dependencies
   ansible.builtin.assert:
@@ -999,6 +1000,7 @@
       logging: "{{ private_cloud.logging }}"
       notifications: "{{ private_cloud.notifications }}"
       boot_integrity: "{{ private_cloud.boot_integrity }}"
+      backup: "{{ private_cloud.backup }}"
       secrets:
         storage_encryption_passphrase: configured
         postgres_admin_password: configured

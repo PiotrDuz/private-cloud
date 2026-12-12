@@ -1,0 +1,65 @@
+---
+- name: Create the package download directory
+  ansible.builtin.file:
+    path: "{{ backup_zrepl_package_directory }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Download the pinned zrepl package
+  ansible.builtin.get_url:
+    url: "{{ backup_zrepl_release_url }}/v{{ backup_zrepl_version }}/{{ backup_zrepl_package_name }}"
+    dest: "{{ backup_zrepl_package_directory }}/{{ backup_zrepl_package_name }}"
+    owner: root
+    group: root
+    mode: '0644'
+    checksum: "sha256:{{ backup_zrepl_sha256 }}"
+
+- name: Install the pinned zrepl package
+  ansible.builtin.apt:
+    deb: "{{ backup_zrepl_package_directory }}/{{ backup_zrepl_package_name }}"
+  notify: Restart zrepl
+
+- name: Create the zrepl unit drop-in directory
+  ansible.builtin.file:
+    path: "{{ backup_zrepl_dropin | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Start zrepl only after the backup datasets mount
+  ansible.builtin.copy:
+    content: |
+      # Managed by private-cloud Ansible.
+      [Unit]
+      RequiresMountsFor={{ backup_mountpoint }}
+    dest: "{{ backup_zrepl_dropin }}"
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart zrepl
+
+- name: Install the zrepl snapshot and source configuration
+  ansible.builtin.template:
+    src: zrepl.yml.j2
+    dest: "{{ backup_zrepl_config }}"
+    owner: root
+    group: root
+    mode: '0644'
+    validate: zrepl --config %s configcheck
+  notify: Restart zrepl
+
+- name: Enable and start zrepl
+  ansible.builtin.systemd:
+    name: zrepl.service
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Apply pending zrepl restarts before validation
+  ansible.builtin.meta: flush_handlers
+
+- name: Validate ZFS backup after installation
+  ansible.builtin.include_tasks: "{{ role_path }}/validation/main.yml"

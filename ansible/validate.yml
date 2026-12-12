@@ -39,6 +39,7 @@
             - zfs
             - k0s
             - networking
+            - backup
             - intel_gpu
             - postgres
             - meilisearch

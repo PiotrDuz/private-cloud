@@ -156,6 +156,12 @@ spec:
       ports:
         - {protocol: UDP, port: 5353}
         - {protocol: TCP, port: 5353}
+{% if private_cloud.stages.backup %}
+    # The backup server peer pulls zrepl snapshots from the host source job.
+    - to:
+        - ipBlock: {cidr: {{ private_cloud.backup.listen_address }}/32}
+      ports: [{protocol: TCP, port: {{ private_cloud.backup.listen_port }}}]
+{% endif %}
 {% for rule in private_cloud.networking.amneziawg.lan_access %}
     - to:
         - ipBlock: {cidr: {{ rule.destination if '/' in rule.destination else rule.destination ~ '/32' }}}

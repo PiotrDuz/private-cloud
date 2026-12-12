@@ -250,9 +250,9 @@ def collect_public_configuration(existing: dict[str, Any] | None, mode: str) -> 
         return existing
     source = existing or discovered_public_configuration()
     if mode == "update":
-        sections = prompt_line("Sections to change (general, stages, storage, k0s, networking, media, postgres, meilisearch, tika, bleve, onlyoffice, opencloud, grist, manticore, redis_affine, affine, immich, stalwart, zabbix, logging, notifications, boot_integrity)", "").split()
+        sections = prompt_line("Sections to change (general, stages, storage, k0s, networking, media, postgres, meilisearch, tika, bleve, onlyoffice, opencloud, grist, manticore, redis_affine, affine, immich, stalwart, zabbix, logging, notifications, boot_integrity, backup)", "").split()
     else:
-        sections = ["general", "stages", "storage", "k0s", "networking", "media", "postgres", "meilisearch", "tika", "bleve", "onlyoffice", "opencloud", "grist", "manticore", "redis_affine", "affine", "immich", "stalwart", "zabbix", "logging", "notifications", "boot_integrity"]
+        sections = ["general", "stages", "storage", "k0s", "networking", "media", "postgres", "meilisearch", "tika", "bleve", "onlyoffice", "opencloud", "grist", "manticore", "redis_affine", "affine", "immich", "stalwart", "zabbix", "logging", "notifications", "boot_integrity", "backup"]
     result = _copy_mapping(source)
     cloud = result["private_cloud"]
     if "general" in sections:
@@ -375,6 +375,8 @@ def collect_public_configuration(existing: dict[str, Any] | None, mode: str) -> 
     if "zabbix" in sections:
         for key in ("storage_size", "admin_username"):
             cloud["zabbix"][key] = prompt_line(f"Zabbix {key}", cloud["zabbix"][key])
+    if "backup" in sections:
+        cloud["backup"]["listen_port"] = prompt_int("Backup zrepl listen_port on the host LAN address for the backup server peer", cloud["backup"]["listen_port"])
     return result
 
 

@@ -1,0 +1,144 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+    - uuid: e5cc588e59564dd5a08ce6a3f16a44d9
+      name: Templates/Storage
+  templates:
+    - uuid: b2b12b3a6e5846dfb647a55c8f0ad8f9
+      template: 'ZFS backup by Zabbix agent active'
+      name: 'ZFS backup by Zabbix agent active'
+      description: 'zrepl snapshot freshness and backup server pull age for every backup dataset.'
+      groups:
+        - name: Templates/Storage
+      items:
+        - uuid: 6637b007e8e34f6cb4fd5445ffdfc2ff
+          name: 'ZFS backup: Metrics JSON'
+          type: ZABBIX_ACTIVE
+          key: zfs.backup
+          delay: 5m
+          timeout: 30s
+          history: '0'
+          trends: '0'
+          value_type: TEXT
+          tags:
+            - tag: component
+              value: raw
+        - uuid: 2eb0305ad3f24904a2c88a99b887ed78
+          name: 'ZFS backup: Collector errors'
+          type: DEPENDENT
+          key: zfs.backup.collector.errors
+          delay: '0'
+          history: 30d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.error_count
+          master_item:
+            key: zfs.backup
+          tags:
+            - tag: component
+              value: health
+          triggers:
+            - uuid: 7f9ef83e42b94e7d9e6ec070bb2193a6
+              expression: 'last(/ZFS backup by Zabbix agent active/zfs.backup.collector.errors)>0'
+              name: 'ZFS backup collector reports errors'
+              priority: HIGH
+        - uuid: c6f819ffd0e2435ebd2e333c4eed6d0f
+          name: 'ZFS backup: Metrics heartbeat'
+          type: DEPENDENT
+          key: zfs.backup.heartbeat
+          delay: '0'
+          history: 7d
+          units: unixtime
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.generated_at
+          master_item:
+            key: zfs.backup
+          tags:
+            - tag: component
+              value: health
+          triggers:
+            - uuid: ae878d797f194e779845f1a5315491e4
+              expression: 'nodata(/ZFS backup by Zabbix agent active/zfs.backup.heartbeat,30m)=1'
+              name: 'No ZFS backup metrics received for 30 minutes'
+              priority: WARNING
+        - uuid: 8ac042f666f849439a34e8818408a26b
+          name: 'ZFS backup: Oldest newest-snapshot age'
+          type: DEPENDENT
+          key: zfs.backup.snapshot_age
+          delay: '0'
+          history: 90d
+          units: s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.snapshot_age
+          master_item:
+            key: zfs.backup
+          tags:
+            - tag: component
+              value: backup
+        - uuid: 788eb67507f841f4a5ee0a7d5f2a4c0d
+          name: 'ZFS backup: Datasets without a zrepl snapshot'
+          type: DEPENDENT
+          key: zfs.backup.missing_snapshots
+          delay: '0'
+          history: 90d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.missing_snapshots
+          master_item:
+            key: zfs.backup
+          tags:
+            - tag: component
+              value: backup
+        - uuid: b8f359d12d5a40989705371b2f59f637
+          name: 'ZFS backup: Oldest successful pull age'
+          type: DEPENDENT
+          key: zfs.backup.replication_age
+          delay: '0'
+          history: 90d
+          units: s
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.replication_age
+          master_item:
+            key: zfs.backup
+          tags:
+            - tag: component
+              value: backup
+        - uuid: 54f85215f6024abda3cab634ca9a6b04
+          name: 'ZFS backup: Datasets never pulled'
+          type: DEPENDENT
+          key: zfs.backup.missing_replications
+          delay: '0'
+          history: 90d
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.missing_replications
+          master_item:
+            key: zfs.backup
+          tags:
+            - tag: component
+              value: backup
+      triggers:
+        - uuid: 8b670f44678d4986902e2a49b2935d13
+          expression: 'last(/ZFS backup by Zabbix agent active/zfs.backup.snapshot_age)>{$ZFS.BACKUP.SNAPSHOT.MAX_AGE} or last(/ZFS backup by Zabbix agent active/zfs.backup.missing_snapshots)>0'
+          name: 'zrepl stopped taking backup snapshots'
+          priority: HIGH
+        - uuid: 61421ff32b1a49f69438e25e82a45eab
+          expression: 'last(/ZFS backup by Zabbix agent active/zfs.backup.replication_age)>{$ZFS.BACKUP.REPLICATION.MAX_AGE} or last(/ZFS backup by Zabbix agent active/zfs.backup.missing_replications)>0'
+          name: 'Backup server has not pulled every backup dataset recently'
+          priority: HIGH
+      macros:
+        - macro: '{$ZFS.BACKUP.REPLICATION.MAX_AGE}'
+          value: '93600'
+          description: 'Maximum age of the newest snapshot the backup server pulled; default is 26 hours.'
+        - macro: '{$ZFS.BACKUP.SNAPSHOT.MAX_AGE}'
+          value: '3600'
+          description: 'Maximum age of the newest zrepl snapshot; default is one hour.'

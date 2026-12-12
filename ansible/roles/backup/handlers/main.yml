@@ -1,0 +1,7 @@
+---
+- name: Restart zrepl
+  ansible.builtin.systemd:
+    name: zrepl.service
+    state: restarted
+    enabled: true
+    daemon_reload: true

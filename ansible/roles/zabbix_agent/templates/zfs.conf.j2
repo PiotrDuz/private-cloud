@@ -1,3 +1,6 @@
 # Managed by private-cloud Ansible.
 UserParameter=zfs.metrics,{{ zabbix_zfs_collector }} --inventory {{ zabbix_dataset_inventory }} metrics
 UserParameter=zfs.snapshots,{{ zabbix_zfs_collector }} --inventory {{ zabbix_dataset_inventory }} snapshots
+{% if private_cloud.stages.backup | bool %}
+UserParameter=zfs.backup,{{ zabbix_zfs_collector }} --inventory {{ zabbix_dataset_inventory }} backup
+{% endif %}

@@ -1,0 +1,41 @@
+# Managed by private-cloud Ansible.
+global:
+  logging:
+    - type: syslog
+      format: human
+      level: warn
+
+jobs:
+  # The host owns local snapshots and pruning, so quotas hold while the backup server is away.
+  - name: snapshots
+    type: snap
+    filesystems:
+      "{{ backup_dataset }}<": true
+    snapshotting:
+      type: periodic
+      prefix: {{ backup_snapshot_prefix }}
+      interval: {{ backup_snapshot_interval }}
+    pruning:
+      keep:
+        - type: regex
+          negate: true
+          regex: "^{{ backup_snapshot_prefix }}"
+        - type: grid
+          grid: "{{ backup_local_retention }}"
+          regex: "^{{ backup_snapshot_prefix }}"
+
+  # WireGuard authenticates the backup server peer; every peer arrives masqueraded from the pod network.
+  - name: {{ backup_source_job }}
+    type: source
+    serve:
+      type: tcp
+      listen: "{{ private_cloud.backup.listen_address }}:{{ private_cloud.backup.listen_port }}"
+      listen_freebind: true
+      clients:
+        "{{ private_cloud.networking.pod_cidr }}": "peer-*"
+    filesystems:
+      "{{ backup_dataset }}<": true
+    send:
+      encrypted: true
+    snapshotting:
+      type: manual

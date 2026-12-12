@@ -2,7 +2,15 @@
 
 [PLAN.md](PLAN.md) defines the target state; this file tracks repository automation that remains. Initial operator configuration is in [docs/SETUP.md](docs/SETUP.md); ongoing maintenance is in [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
-Backup automation, snapshot retention, and recovery planning are deferred.
+## Backup acceptance
+
+- [ ] Confirm zrepl snapshots every backup dataset every 15 minutes and keeps daily snapshots up to seven days.
+- [ ] Confirm the backup server keeps two days of 15-minute snapshots and daily snapshots up to 30 days.
+- [ ] Confirm the backup server pulls raw encrypted streams through AmneziaWG.
+- [ ] Confirm the backup server cannot read snapshot contents without the key.
+- [ ] Confirm the Zabbix backup triggers fire when snapshots or pulls stop.
+- [ ] Restore onto a fresh pool and confirm reapply and validation pass.
+- [ ] Confirm incremental pulls resume after a restore.
 
 ## Authentication implementation
 

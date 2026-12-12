@@ -10,7 +10,7 @@ The host integration is managed by `ansible/roles/zabbix_agent`.
 
 ## Runtime assets
 
-- `zabbix-zfs-collector.py` collects pool, dataset, scrub, and snapshot metrics.
+- `zabbix-zfs-collector.py` collects pool, dataset, scrub, snapshot, and backup metrics.
 - `/etc/zabbix/private-cloud-datasets.json` lists enabled datasets to collect.
 - `zabbix-memory-ecc-collector.py` collects Linux EDAC counters.
 - `zabbix-boot-integrity-collector.py` reads the unlock result, Secure Boot, and tripwire state through a no-argument sudo rule.
@@ -23,6 +23,7 @@ The host integration is managed by `ansible/roles/zabbix_agent`.
 - Zabbix Agent and the host object authenticate with a PSK stored in the encrypted configuration.
 - `zabbix-zfs-template.yaml` defines ZFS items, discovery, and alerts.
 - `zabbix-memory-ecc-template.yaml` defines ECC items, discovery, and alerts.
+- `zabbix-backup-template.yaml` defines backup freshness items and alerts when the `backup` stage is enabled.
 - `zabbix-boot-integrity-template.yaml` defines unlock, Secure Boot, and tripwire items and alerts.
 - The boot integrity collector and template are installed only when the `boot_integrity` stage is enabled.
 - `zabbix-kubernetes-template.yaml` defines workload discovery, items, and restart alerts.
@@ -57,6 +58,8 @@ The host integration is managed by `ansible/roles/zabbix_agent`.
 
 - `zfs.metrics` reports pool health, errors, capacity, leaf quotas, and quota headroom.
 - `zfs.snapshots` reports snapshot counts, retained bytes, and age.
+- `zfs.backup` reports the newest zrepl snapshot age and the backup server's last pull age per backup dataset.
+- The last pull age comes from the creation time of zrepl's replication cursor bookmark.
 - `memory.ecc.metrics` reports corrected and uncorrected ECC counters.
 - `boot.integrity.metrics` reports this boot's unlock result, Secure Boot, the tripwire service, and the last trip.
 - A failed wipe is a Disaster; any other unlock result than `unlocked` is High.

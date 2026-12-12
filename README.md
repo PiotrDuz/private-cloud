@@ -52,6 +52,8 @@ The ZFS role enforces the OpenZFS 2.3 minimum before it changes storage because 
 - The edge oauth2-proxy helper authenticates Grist browser sessions through Stalwart.
 - The media stage keeps the ARR stack and shared media library on `no-backup` datasets.
 - Redis for AFFiNE, Intel GPU support, and Immich are independent installer stages.
+- The backup stage runs zrepl on the host and serves `tank/secure/backup` to an off-host pull job.
+- The zrepl release pin is in `ansible/roles/backup/defaults/main.yml`.
 - Immich uses the shared PostgreSQL service with pgvector and VectorChord.
 - The project is greenfield and has no configuration migrations or compatibility paths.
 - Let's Encrypt and Cloudflare API endpoints are fixed to production.
@@ -71,8 +73,9 @@ The ZFS role enforces the OpenZFS 2.3 minimum before it changes storage because 
 ## Operations
 
 - [The operator setup runbook](docs/SETUP.md) covers installation, backups, router/NAT configuration, external monitoring, and live acceptance.
-- [The operations runbook](docs/OPERATIONS.md) covers monitoring, accounts, and incident investigation.
+- [The operations runbook](docs/OPERATIONS.md) covers monitoring, accounts, incident investigation, and restore.
 - [The networking architecture](docs/NETWORKING.md) describes the VPN, ingress, firewall, identity, and media isolation design.
+- [The backup design](docs/BACKUP.md) describes snapshots, the pull path, monitoring, and the restore model.
 
 The memory preflight budgets the container requests in `ansible/service_catalog.yml`; configured `max_ram` values are burstable limits above that budget.
 

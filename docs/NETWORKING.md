@@ -219,6 +219,7 @@ The pod still has `NET_ADMIN` and `NET_RAW`, and the UI administrator can edit i
 | Application names | Peer → LAN DNS → host address TCP `443` → pod DNAT → Traefik `vpn` entrypoint TCP `8444`. | Only approved HTTPS hosts route to backends; local-only routes are open to peers. |
 | Peer DNS | Peer → host address TCP/UDP `53` → `lan-dns`. | NetworkPolicy permits only the `lan-dns` pod port. |
 | LAN devices | Peer → AmneziaWG → configured LAN IP and port. | NetworkPolicy caps all peers at `networking.amneziawg.lan_access`; UI firewall entries narrow single peers. |
+| Backup server | Peer → AmneziaWG → host address TCP `backup.listen_port` → zrepl source. | The `backup` stage adds one NetworkPolicy rule for every peer; WireGuard keys authenticate the peer. |
 | Other peers | No route. | A mangle rule drops `wg0` to `wg0` forwarding before wg-easy's rules. |
 | Pod CIDRs, service CIDRs, and media APIs | No route. | NetworkPolicy denies the connection. |
 

@@ -1,0 +1,42 @@
+---
+- name: Read host services for backup validation
+  ansible.builtin.service_facts:
+
+- name: Require the zrepl service to be running
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.services['zrepl.service'] is defined
+      - ansible_facts.services['zrepl.service'].state == 'running'
+    fail_msg: zrepl is not running.
+
+- name: Check the installed zrepl configuration
+  ansible.builtin.command:
+    argv: [zrepl, --config, "{{ backup_zrepl_config }}", configcheck]
+  changed_when: false
+
+- name: Read the installed zrepl version
+  ansible.builtin.command:
+    argv: [dpkg-query, -W, -f, '${Version}', zrepl]
+  register: backup_validation_version
+  changed_when: false
+
+- name: Require the pinned zrepl package
+  ansible.builtin.assert:
+    that: backup_validation_version.stdout == backup_zrepl_version ~ '-' ~ backup_zrepl_package_revision
+    fail_msg: The installed zrepl package does not match the repository pin.
+
+- name: Require the zrepl source to listen on the host LAN address
+  ansible.builtin.wait_for:
+    host: "{{ private_cloud.backup.listen_address }}"
+    port: "{{ private_cloud.backup.listen_port }}"
+    state: started
+    connect_timeout: 3
+    timeout: 30
+
+- name: Wait for the first zrepl snapshot of the backup branch
+  ansible.builtin.command: zfs list -H -o name -t snapshot -d 1 {{ backup_dataset }}
+  register: backup_validation_snapshots
+  changed_when: false
+  until: ('@' ~ backup_snapshot_prefix) in backup_validation_snapshots.stdout
+  retries: 18
+  delay: 10

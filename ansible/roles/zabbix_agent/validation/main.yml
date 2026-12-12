@@ -83,6 +83,27 @@
     fail_msg: Boot integrity collector output is invalid, reports errors, or sees Secure Boot off.
   when: private_cloud.stages.boot_integrity | bool
 
+- name: Check the ZFS backup Agent item
+  ansible.builtin.command:
+    argv: [zabbix_agent2, -t, zfs.backup, -c, "{{ zabbix_agent_config }}"]
+  register: zabbix_agent_validation_backup_item
+  changed_when: false
+  failed_when: zabbix_agent_validation_backup_item.rc != 0 or 'ZBX_NOTSUPPORTED' in zabbix_agent_validation_backup_item.stdout
+  when: private_cloud.stages.backup | bool
+
+- name: Run the ZFS backup collector as the Zabbix user
+  ansible.builtin.command:
+    argv: [runuser, -u, zabbix, --, "{{ zabbix_zfs_collector }}", --inventory, "{{ zabbix_dataset_inventory }}", backup]
+  register: zabbix_agent_validation_backup
+  changed_when: false
+  when: private_cloud.stages.backup | bool
+
+- name: Validate ZFS backup collector output
+  ansible.builtin.assert:
+    that: (zabbix_agent_validation_backup.stdout | from_json).error_count | int == 0
+    fail_msg: ZFS backup collector output is invalid or reports errors.
+  when: private_cloud.stages.backup | bool
+
 - name: Run the Kubernetes workload collector as the Zabbix user
   ansible.builtin.command:
     argv: [runuser, -u, zabbix, --, "{{ zabbix_kubernetes_collector }}", "{{ zabbix_kubernetes_access }}"]

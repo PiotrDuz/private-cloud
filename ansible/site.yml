@@ -66,6 +66,14 @@
           when: private_cloud.stages.networking | bool
           tags: [networking]
 
+        - name: Configure ZFS backup snapshots and the zrepl source
+          ansible.builtin.include_role:
+            name: backup
+            apply:
+              tags: [backup]
+          when: private_cloud.stages.backup | bool
+          tags: [backup]
+
         - name: Configure the Intel GPU device plugin
           ansible.builtin.include_role:
             name: intel_gpu

@@ -7,6 +7,7 @@ This file is the source of truth for the desired system state and its major deci
 - [System configuration](#system-configuration)
     * [TPM unattended unlock](#tpm-unattended-unlock)
 - [ZFS storage](#zfs-storage)
+- [Backup](#backup)
 - [k0s cluster](#k0s-cluster)
 - [PostgreSQL](#postgresql)
 - [Shared identity](#shared-identity)
@@ -87,6 +88,23 @@ This file is the source of truth for the desired system state and its major deci
 - Enable auto trims
 - Unlock and mount at startup through native ZFS systemd integration and ZED list cache
 - Use ashift=12, zstd compression, POSIX ACLs, xattr=sa, and atime=off
+
+## Backup
+
+- Back up tank/secure/backup and leave tank/secure/no-backup out of scope
+- Install the pinned zrepl release package with its checksum in the owning role
+- Snapshot the backup branch every 15 minutes with a zrepl snap job
+- Keep every snapshot of the last day and one daily snapshot up to seven days on the host so service quotas hold
+- Let an off-host backup server pull the backup branch from a zrepl source job
+    * Place the backup server inside the AmneziaWG network without direct Internet access
+    * Listen on the host LAN address and open the port to peers through one AmneziaWG NetworkPolicy rule
+    * Use plain zrepl TCP and rely on WireGuard for peer authentication and transport encryption
+    * Send only raw encrypted streams so the backup server never holds the key
+    * Keep every snapshot of the last two days and one daily snapshot for 30 days on the backup server
+    * Never prune host snapshots from the backup server
+- Alert in Zabbix on stale snapshots and on stale backup server pulls
+- Keep the Vault password and ZFS passphrase off the host and apart from the backups
+- Restore by recreating the pool, receiving the backup branch, inheriting the tank/secure key, and reapplying
 
 ## k0s cluster
 

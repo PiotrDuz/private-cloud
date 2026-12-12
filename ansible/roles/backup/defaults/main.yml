@@ -1,0 +1,19 @@
+---
+# Repository-managed release pin and implementation constants.
+backup_zrepl_release_url: https://github.com/zrepl/zrepl/releases/download
+# Commit zrepl upgrades and their matching checksum here.
+backup_zrepl_version: 0.7.0
+backup_zrepl_package_revision: '1'
+backup_zrepl_sha256: f27daf9c112756d5ad05a949993e196f44842af8ce79591072b545c827af2149
+backup_zrepl_package_name: "zrepl_{{ backup_zrepl_version }}-{{ backup_zrepl_package_revision }}_amd64.deb"
+backup_zrepl_package_directory: /var/cache/private-cloud
+backup_zrepl_config: /etc/zrepl/zrepl.yml
+backup_zrepl_dropin: /etc/systemd/system/zrepl.service.d/private-cloud-zfs.conf
+backup_dataset: tank/secure/backup
+backup_mountpoint: /tank/secure/backup
+backup_snapshot_prefix: zrepl_
+backup_snapshot_interval: 15m
+# Local snapshots count against service quotas; long history lives on the backup server.
+backup_local_retention: 1x1d(keep=all) | 6x1d
+# zrepl names the replication cursor bookmark after this source job.
+backup_source_job: backup-server

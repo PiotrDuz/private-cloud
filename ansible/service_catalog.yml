@@ -108,3 +108,5 @@ private_cloud_stage_dependencies:
   logging: [networking]
   notifications: [logging, stalwart, zabbix_server, zabbix_agent]
   zabbix_agent: [zabbix_server]
+  # The backup server peer reaches the zrepl source only through AmneziaWG.
+  backup: [zfs, networking]

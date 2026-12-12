@@ -21,4 +21,5 @@ zabbix_base_template_choices:
   - [Kubernetes workloads by Zabbix agent active]
 zabbix_template_choices: >-
   {{ zabbix_base_template_choices
-     + ([['Boot integrity by Zabbix agent active']] if private_cloud.stages.boot_integrity | bool else []) }}
+     + ([['Boot integrity by Zabbix agent active']] if private_cloud.stages.boot_integrity | bool else [])
+     + ([['ZFS backup by Zabbix agent active']] if private_cloud.stages.backup | bool else []) }}

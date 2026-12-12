@@ -18,6 +18,7 @@ Open Zabbix at `monitor.<domain>` and review **Monitoring → Problems** for `pr
 | Latest data → Memory ECC | Corrected and uncorrected errors. | Prioritize uncorrected errors and repeated corrections. |
 | Latest data → ZFS scrub | Last completion, repaired bytes, and remaining errors. | Investigate failures or no completed scrub for 40 days. |
 | Latest data → ZFS snapshots | Retained bytes, oldest age, and collector errors. | Check growth and age against the chosen retention schedule. |
+| Latest data → ZFS backup | Newest zrepl snapshot age, last backup server pull age, and datasets never pulled. | Check `zrepl status` on the host and the backup server. |
 | Alloy health | Collector availability, metrics availability, retries, and dropped entries. | Investigate unhealthy collection and delivery pressure. |
 | Certificate health | HTTPS and SMTP certificate validity and days remaining. | Investigate at 21 days; act urgently at 7 days. |
 
@@ -31,11 +32,13 @@ Run the collectors and agent keys by hand when Zabbix shows no data:
 ```bash
 sudo -u zabbix /usr/local/libexec/zabbix/zfs-collector.py --inventory /etc/zabbix/private-cloud-datasets.json metrics | python3 -m json.tool
 sudo -u zabbix /usr/local/libexec/zabbix/zfs-collector.py --inventory /etc/zabbix/private-cloud-datasets.json snapshots | python3 -m json.tool
+sudo -u zabbix /usr/local/libexec/zabbix/zfs-collector.py --inventory /etc/zabbix/private-cloud-datasets.json backup | python3 -m json.tool
 sudo -u zabbix /usr/local/libexec/zabbix/memory-ecc-collector.py | python3 -m json.tool
 sudo -u zabbix /usr/local/libexec/zabbix/kubernetes-collector.py /etc/zabbix/private-cloud-kubernetes.json | python3 -m json.tool
 sudo -u zabbix sudo -n /usr/local/libexec/zabbix/boot-integrity-collector.py | python3 -m json.tool
 sudo zabbix_agent2 -t zfs.metrics
 sudo zabbix_agent2 -t zfs.snapshots
+sudo zabbix_agent2 -t zfs.backup
 sudo zabbix_agent2 -t memory.ecc.metrics
 sudo zabbix_agent2 -t kubernetes.workloads
 sudo zabbix_agent2 -t boot.integrity.metrics
@@ -205,14 +208,86 @@ OpenObserve excludes its own logs from severity alerts, and Zabbix does not prob
 
 ## Recovery
 
-Backup automation and independent outage monitoring are not configured by this repository. Sonarr, Radarr, Prowlarr, qBittorrent, and the shared media library use `no-backup` datasets and are outside backup scope.
+The `backup` stage snapshots `tank/secure/backup` and the backup server pulls it; [BACKUP.md](BACKUP.md) describes the design. Independent outage monitoring is not configured by this repository. Sonarr, Radarr, Prowlarr, qBittorrent, and the shared media library use `no-backup` datasets and are outside backup scope.
 
-- Check independent backup completion and age against the chosen schedule.
-- Keep PostgreSQL and application-file recovery points consistent.
-- Keep encryption keys and configuration recovery material outside this host.
-- Periodically restore an independent backup and record the result.
+- Watch the Zabbix backup triggers for stale snapshots and stale pulls.
+- Keep the ZFS passphrase and the Vault password in a password manager off this host and apart from the backups.
+- Periodically restore onto spare disks and record the result.
 - After reboot, confirm datasets are mounted, pods are ready, and monitoring has resumed.
 - Back up the Manticore dataset and review its release notes before changing the pinned image.
+
+Check zrepl on the host and on the backup server:
+
+```bash
+sudo zrepl status
+sudo journalctl -t zrepl -b
+```
+
+## Restore from backup
+
+A restore rebuilds the host, receives the backup branch from the backup server, and reapplies the stored configuration. AmneziaWG runs on the restored host, so the backup server needs another SSH path to it during the restore.
+
+- Have the ZFS passphrase and the Vault password from the password manager.
+- Connect the backup server to the host LAN or through a temporary tunnel.
+- Install Ubuntu as in [SETUP.md](SETUP.md) with the same hostname and LAN address.
+- Run the installer in `create` mode with only the `zfs` stage enabled.
+- Enter the stored ZFS passphrase when prompted; any Vault password works because the restore replaces it.
+- Set the backup server address and its receive root on the host:
+
+```bash
+BACKUP=root@backup-server
+SOURCE=backup/private-cloud
+```
+
+- List the backup branch snapshots and pick the newest name that every dataset has:
+
+```bash
+ssh "$BACKUP" zfs list -H -o name -t snapshot -s creation -d 1 "$SOURCE/tank/secure/backup"
+SNAPSHOT=zrepl_20261212_101500_000
+```
+
+- Replace the empty backup branch with one raw stream per dataset, parents first:
+
+```bash
+sudo zfs destroy -r tank/secure/backup
+for dataset in $(ssh "$BACKUP" zfs list -H -o name -r "$SOURCE/tank/secure/backup"); do
+  ssh "$BACKUP" zfs send -w "$dataset@$SNAPSHOT" | sudo zfs receive -u "${dataset#"$SOURCE"/}"
+done
+```
+
+- Pick an older name if a dataset lacks the snapshot, and repeat from the destroy.
+- Load each received encryption root with the passphrase file and make it inherit the `tank/secure` key:
+
+```bash
+for root in $(sudo zfs list -H -o name,encryptionroot -r tank/secure/backup | awk '$1 == $2 {print $1}'); do
+  sudo zfs load-key -L file:///etc/zfs/keys/tank-secure.key "$root"
+  sudo zfs change-key -i "$root"
+done
+```
+
+- Restore the k0s data directory mountpoint and mount everything:
+
+```bash
+sudo zfs set mountpoint=/tank/secure/k0s tank/secure/backup/k0s/config
+sudo zfs mount -a
+sudo ls -l /tank/secure/backup/private-cloud-config
+```
+
+- Expect `private-cloud.yml` and `private-cloud.secrets.yml` in the listing.
+- Finish the Secure Boot steps in [SETUP.md](SETUP.md) first when the stored configuration enables `boot_integrity`.
+- Run the installer in `reapply` mode with the stored Vault password.
+- Expect container images to download again and the `no-backup` datasets to start empty.
+- Redo the Prowlarr indexer and subtitle provider steps in [SETUP.md](SETUP.md).
+- Run the installer `validate` action.
+- Confirm the next backup server pull succeeds and the Zabbix backup problems clear.
+- Rename the receive root on the backup server if incremental pulls fail after the restore, so zrepl pulls a fresh full copy:
+
+```bash
+sudo zfs rename backup/private-cloud backup/private-cloud-before-restore
+sudo zfs create -o canmount=off backup/private-cloud
+```
+
+- Destroy the renamed copy after the fresh pull completes.
 
 ## Package updates
 

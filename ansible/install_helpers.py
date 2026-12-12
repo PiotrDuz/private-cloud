@@ -47,7 +47,7 @@ LUKS_KEY_FILE = RUNTIME_DIRECTORY / "luks-key"
 INSTALLER_LOG = RUNTIME_DIRECTORY / "installer.log"
 SERVICE_CATALOG = Path(__file__).resolve().parent / "service_catalog.yml"
 MODES = ("create", "update", "reapply", "rotate", "validate")
-CURRENT_SCHEMA_VERSION = 19
+CURRENT_SCHEMA_VERSION = 20
 CURRENT_SECRETS_SCHEMA_VERSION = 9
 SECRET_SCHEMAS = {
     "storage": {"encryption_passphrase"},
@@ -113,6 +113,8 @@ MACHINE_SECRETS = {
 WIREGUARD_KEY_PATTERN = re.compile(r"[A-Za-z0-9+/]{43}=")
 COUNTRY_PATTERN = re.compile(r"[A-Z][A-Za-z .'-]{1,62}")
 AIRVPN_WIREGUARD_PORTS = {1637, 47107}
+# The zrepl source listens on the host address next to SSH, DNS, k0s, kubelet, Zabbix Agent, and NodePorts.
+BACKUP_RESERVED_PORTS = {22, 53, 179, 443, 2379, 2380, 6443, 8132, 9443, 10050, *range(10248, 10260), *range(30000, 32768)}
 # The gateway pod already listens on these ports for its WebUI, proxy, control, and health servers.
 MEDIA_GATEWAY_PORTS = {8000, 8080, 8388, 9999}
 ADMIN_PASSWORD_MINIMUM_LENGTH = 16
@@ -165,6 +167,7 @@ DERIVED_KEYS = {
     ("stalwart",): {"domain", "hostname", "acme_contact"},
     ("logging",): {"hostname"},
     ("boot_integrity",): {"interface", "host_address", "gateway_ip"},
+    ("backup",): {"listen_address"},
 }
 
 
@@ -375,6 +378,7 @@ def resolve_public_configuration(configuration: Mapping[str, Any]) -> dict[str, 
         "acme_contact": admin_email,
     })
     cloud["boot_integrity"].update({"interface": lan["interface"], "host_address": lan["address"], "gateway_ip": lan["gateway"]})
+    cloud["backup"]["listen_address"] = str(lan_address.ip)
     return result
 
 
@@ -401,11 +405,11 @@ def validate_resolved_configuration(configuration: Mapping[str, Any]) -> None:
     if configuration["schema_version"] != CURRENT_SCHEMA_VERSION:
         raise InstallerError(f"Public configuration schema_version must be {CURRENT_SCHEMA_VERSION}")
     cloud = configuration["private_cloud"]
-    expected = {"stages", "storage", "k0s", "networking", "media", "postgres", "meilisearch", "tika", "bleve", "onlyoffice", "opencloud", "grist", "manticore", "redis_affine", "affine", "immich", "stalwart", "zabbix", "logging", "notifications", "boot_integrity"}
+    expected = {"stages", "storage", "k0s", "networking", "media", "postgres", "meilisearch", "tika", "bleve", "onlyoffice", "opencloud", "grist", "manticore", "redis_affine", "affine", "immich", "stalwart", "zabbix", "logging", "notifications", "boot_integrity", "backup"}
     if set(cloud) != expected:
         raise InstallerError("Public configuration has missing or unknown sections")
     stages = cloud["stages"]
-    if not isinstance(stages, dict) or set(stages) != {"zfs", "boot_integrity", "k0s", "networking", "media", "intel_gpu", "postgres", "meilisearch", "stalwart", "tika", "bleve", "onlyoffice", "opencloud", "grist", "manticore", "redis_affine", "affine", "immich", "zabbix_server", "zabbix_agent", "logging", "notifications"}:
+    if not isinstance(stages, dict) or set(stages) != {"zfs", "boot_integrity", "k0s", "networking", "media", "intel_gpu", "postgres", "meilisearch", "stalwart", "tika", "bleve", "onlyoffice", "opencloud", "grist", "manticore", "redis_affine", "affine", "immich", "zabbix_server", "zabbix_agent", "logging", "notifications", "backup"}:
         raise InstallerError("Stage configuration is incomplete")
     if any(type(value) is not bool for value in stages.values()):
         raise InstallerError("Every stage flag must be Boolean")
@@ -752,6 +756,13 @@ def validate_resolved_configuration(configuration: Mapping[str, Any]) -> None:
         raise InstallerError("Invalid notifications.from_address")
     boot_integrity = cloud["boot_integrity"]
     validate_boot_integrity(boot_integrity)
+    backup = cloud["backup"]
+    if not isinstance(backup, dict) or set(backup) != {"listen_address", "listen_port"}:
+        raise InstallerError("Backup configuration has missing or unknown keys")
+    if backup["listen_address"] != str(traefik_address):
+        raise InstallerError("backup.listen_address must be the host LAN address")
+    if type(backup["listen_port"]) is not int or not 1 <= backup["listen_port"] <= 65535 or backup["listen_port"] in BACKUP_RESERVED_PORTS:
+        raise InstallerError("backup.listen_port must be a free TCP port outside host, k0s, and NodePort ranges")
     public_hostnames = {
         "logging": logging["hostname"],
         "networking": amneziawg["hostname"],

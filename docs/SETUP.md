@@ -178,6 +178,67 @@ The `boot_integrity` stage implements the TPM unlock described in [TPM_ANALYSIS.
 - [ ] Enable the per-client firewall in the UI and set firewall entries to narrow single peers.
 - [ ] Manage peers remotely only after connecting through the VPN.
 
+## Backup server
+
+The `backup` stage serves `tank/secure/backup` to one zrepl pull job; [BACKUP.md](BACKUP.md) describes the design.
+
+- [ ] Prepare a separate machine with OpenZFS and its own pool, for example `backup`.
+- [ ] Keep the backup server off the Internet except for its AmneziaWG tunnel.
+- [ ] Create an AmneziaWG client for it in the UI and install the configuration on the backup server.
+- [ ] Route the host LAN address through that tunnel in the client's allowed IPs.
+- [ ] Install the zrepl release that `ansible/roles/backup/defaults/main.yml` pins.
+- [ ] Create the unencrypted receive root; the pulled datasets stay raw-encrypted under it:
+
+```bash
+sudo zfs create -o canmount=off backup/private-cloud
+```
+
+- [ ] Replace `/etc/zrepl/zrepl.yml` with a pull job for the host LAN address and `backup.listen_port`:
+
+```yaml
+global:
+  logging:
+    - type: syslog
+      format: human
+      level: warn
+
+jobs:
+  - name: private-cloud
+    type: pull
+    connect:
+      type: tcp
+      address: "192.168.1.10:8888"
+    root_fs: backup/private-cloud
+    interval: 15m
+    recv:
+      placeholder:
+        encryption: off
+    pruning:
+      # The host prunes its own snapshots.
+      keep_sender:
+        - type: regex
+          regex: ".*"
+      keep_receiver:
+        - type: regex
+          negate: true
+          regex: "^zrepl_"
+        - type: grid
+          grid: 1x2d(keep=all) | 28x1d
+          regex: "^zrepl_"
+```
+
+- [ ] Enable the `backup` stage with the installer `update` action in the `stages` and `backup` sections.
+- [ ] Start zrepl and watch the first pull:
+
+```bash
+sudo systemctl enable --now zrepl
+sudo zrepl status
+```
+
+- [ ] Expect the first full pull to take hours through the userspace AmneziaWG tunnel.
+- [ ] Confirm the Zabbix backup problems clear after the first pull.
+- [ ] Store the ZFS passphrase and the Vault password in a password manager off the host.
+
 ## First administrators
 
 - [ ] Sign in to Jellyfin with `private_cloud.media.jellyfin_admin_username` and the stored Jellyfin administrator password.
