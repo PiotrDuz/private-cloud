@@ -75,7 +75,7 @@
 - [ ] Exercise collector restart and bounded OpenObserve outage recovery.
 - [ ] Verify source rotation and expired OpenObserve data deletion.
 - [ ] Trigger each managed warning, error, critical, and Kubernetes Warning rule.
-- [ ] Verify Zabbix hourly reminder delivery while a problem stays open.
+- [ ] Verify Zabbix daily reminder delivery while a problem stays open.
 - [ ] Exercise OpenObserve missing-heartbeat and Zabbix Alloy health alerts.
 - [ ] Verify collector failure logs reach OpenObserve for ZFS, ECC, and SMART.
 - [ ] Verify OpenObserve query and SMTP failures appear in logs and alerts.

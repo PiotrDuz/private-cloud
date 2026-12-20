@@ -7,7 +7,8 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 QUALITY_SOURCES = ('HDTV-', 'WEBDL-', 'WEBRip-', 'Bluray-', 'Remux-')
-TOP_GROUP_ID = 1000
+# Rank within one resolution, lowest first; remux is a fallback above lower resolutions.
+SOURCE_RANKS = ('Remux', 'HDTV-', 'WEBRip-', 'WEBDL-', 'Bluray-')
 MINIMUM_SEEDERS = 5
 
 
@@ -38,19 +39,21 @@ def configure_quality_profile(client, preset):
 
 
 def desired_quality_profile(profile, preset):
-    """Every quality at the selected resolution, Remux included, shares one rank so seeders choose among them."""
+    """Rank allowed qualities by resolution, then source, and stop upgrades at Blu-ray in the selected resolution."""
     resolution = int(preset[:-1])
-    lower, top = [], []
+    denied, allowed = [], []
     for quality in _flat_qualities(profile['items']):
-        allowed = 720 <= quality.get('resolution', 0) <= resolution and quality['name'].startswith(QUALITY_SOURCES)
-        entry = {'quality': quality, 'items': [], 'allowed': allowed}
-        (top if allowed and quality['resolution'] == resolution else lower).append(entry)
-    if not top:
-        raise RuntimeError('ARR exposes no qualities for the selected profile')
+        accepted = 720 <= quality.get('resolution', 0) <= resolution and quality['name'].startswith(QUALITY_SOURCES)
+        (allowed if accepted else denied).append(quality)
+    allowed.sort(key=lambda quality: (quality['resolution'], _source_rank(quality['name'])))
+    cutoff = next((quality['id'] for quality in allowed if quality['name'] == 'Bluray-' + preset), None)
+    if cutoff is None:
+        raise RuntimeError('ARR exposes no Blu-ray quality for the selected profile')
     desired = copy.deepcopy(profile)
     desired.pop('id', None)
-    desired.update(name='private-cloud', upgradeAllowed=True, cutoff=TOP_GROUP_ID,
-                   items=lower + [{'name': preset, 'id': TOP_GROUP_ID, 'items': top, 'allowed': True}])
+    desired.update(name='private-cloud', upgradeAllowed=True, cutoff=cutoff,
+                   items=[{'quality': quality, 'items': [], 'allowed': False} for quality in denied]
+                   + [{'quality': quality, 'items': [], 'allowed': True} for quality in allowed])
     return desired
 
 
@@ -131,6 +134,10 @@ def read_api_key(path):
             pass
         time.sleep(2)
     raise RuntimeError('ARR did not create its API key')
+
+
+def _source_rank(name):
+    return next(rank for rank, source in enumerate(SOURCE_RANKS) if source in name)
 
 
 def _flat_qualities(items):

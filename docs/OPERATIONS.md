@@ -239,23 +239,32 @@ BACKUP=root@backup-server
 SOURCE=backup/private-cloud
 ```
 
-- List the backup branch snapshots and pick the newest name that every dataset has:
+- Pick the newest snapshot name that every dataset has:
 
 ```bash
-ssh "$BACKUP" zfs list -H -o name -t snapshot -s creation -d 1 "$SOURCE/tank/secure/backup"
-SNAPSHOT=zrepl_20261212_101500_000
+DATASETS=$(ssh "$BACKUP" zfs list -H -o name -r "$SOURCE/tank/secure/backup" | wc -l)
+SNAPSHOT=$(ssh "$BACKUP" zfs list -H -o name -t snapshot -r "$SOURCE/tank/secure/backup" \
+  | cut -d@ -f2 | sort | uniq -c | awk -v n="$DATASETS" '$1 == n {print $2}' | tail -n 1)
+echo "$SNAPSHOT"
 ```
 
-- Replace the empty backup branch with one raw stream per dataset, parents first:
+- Replace the empty backup branch with one raw stream per dataset, parents first; the loop stops at the first failure:
 
 ```bash
 sudo zfs destroy -r tank/secure/backup
+(set -eo pipefail
 for dataset in $(ssh "$BACKUP" zfs list -H -o name -r "$SOURCE/tank/secure/backup"); do
   ssh "$BACKUP" zfs send -w "$dataset@$SNAPSHOT" | sudo zfs receive -u "${dataset#"$SOURCE"/}"
-done
+done)
 ```
 
-- Pick an older name if a dataset lacks the snapshot, and repeat from the destroy.
+- Destroy backup server snapshots newer than `$SNAPSHOT` so incremental pulls resume from it:
+
+```bash
+ssh "$BACKUP" zfs list -H -o name -t snapshot -r "$SOURCE/tank/secure/backup" \
+  | awk -F@ -v s="$SNAPSHOT" '$2 > s' | xargs -r -n 1 ssh "$BACKUP" zfs destroy
+```
+
 - Load each received encryption root with the passphrase file and make it inherit the `tank/secure` key:
 
 ```bash
@@ -274,8 +283,8 @@ sudo ls -l /tank/secure/backup/private-cloud-config
 ```
 
 - Expect `private-cloud.yml` and `private-cloud.secrets.yml` in the listing.
-- Finish the Secure Boot steps in [SETUP.md](SETUP.md) first when the stored configuration enables `boot_integrity`.
 - Run the installer in `reapply` mode with the stored Vault password.
+- Continue with [Enable the stage](SETUP.md#enable-the-stage) and [Enroll the unlock](SETUP.md#enroll-the-unlock) from the UKI copy step when the stored configuration enables `boot_integrity`.
 - Expect container images to download again and the `no-backup` datasets to start empty.
 - Redo the Prowlarr indexer and subtitle provider steps in [SETUP.md](SETUP.md).
 - Run the installer `validate` action.
@@ -304,7 +313,7 @@ sudo snap refresh
 ## Boot integrity updates
 
 - Hold kernel, firmware, and boot-chain packages until a maintenance visit.
-- Treat a firmware setup change like a boot-chain update, because PCR 1 is bound by default.
+- Treat a firmware setup change like a boot-chain update, because PCR 1 is bound.
 - Stop the tripwire before attaching a keyboard to a running armed host.
 - Run the installer after package updates to build the new unsigned UKI.
 - Sign the UKI on the workstation and copy it to `signed.efi` in the build directory.

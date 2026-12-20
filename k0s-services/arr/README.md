@@ -53,7 +53,9 @@ Gluetun selects an AirVPN server by configured country from its built-in list, s
 - The startup initializer applies the qBittorrent password before its WebUI starts.
 - The installer maintains the `private-cloud` quality profile from the configured Sonarr and Radarr preferences.
 - The profile accepts standard HDTV, WEB, and Blu-ray qualities from 720p through the selected resolution.
-- The profile excludes remux, raw, disc, and low-quality theatrical sources.
+- The profile ranks Blu-ray above WEB above HDTV within each resolution.
+- The profile ranks remux below the other sources of its resolution and above lower resolutions.
+- The profile excludes raw, disc, and low-quality theatrical sources.
 - The profile stops automatic upgrades at Blu-ray in the selected resolution.
 - Managed connections use names beginning with `private-cloud-`.
 

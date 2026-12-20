@@ -25,7 +25,6 @@ def oauth_configuration():
         'autoLaunch': boolean('IMMICH_OAUTH_AUTO_LAUNCH'),
         'mobileOverrideEnabled': boolean('IMMICH_OAUTH_MOBILE_OVERRIDE_ENABLED'),
         'mobileRedirectUri': os.environ.get('IMMICH_OAUTH_MOBILE_REDIRECT_URI', ''),
-        'roleClaim': os.environ.get('IMMICH_OAUTH_ROLE_CLAIM', 'immich_role'),
         'storageLabelClaim': os.environ.get('IMMICH_OAUTH_STORAGE_LABEL_CLAIM', 'preferred_username'),
         'tokenEndpointAuthMethod': os.environ.get('IMMICH_OAUTH_TOKEN_ENDPOINT_AUTH_METHOD', 'client_secret_post'),
     }

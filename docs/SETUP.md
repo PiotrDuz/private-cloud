@@ -70,8 +70,7 @@ The `boot_integrity` stage implements the TPM unlock described in [TPM_ANALYSIS.
 
 ### Board checks
 
-- [ ] Record PCR 1 and PCR 5 across three cold boots.
-- [ ] Remove 1 from `extra_pcrs` if PCR 1 changes, and add 5 only if PCR 5 stays identical.
+- [ ] Confirm PCR 1 stays identical across three cold boots.
 - [ ] List the USB devices that `usbcore.authorized_default=2` leaves unauthorized.
 - [ ] Confirm the PTT NV contents survive a cold boot and a power loss.
 - [ ] Confirm the display works after the Microsoft UEFI CA is removed.

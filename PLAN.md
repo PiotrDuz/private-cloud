@@ -56,7 +56,7 @@ This file is the source of truth for the desired system state and its major deci
 - Disable all swap, including disk-backed swap and zram
 - Remove SAN multipath packages, which the single-host storage does not use
 - Install all package and snap updates only by hand
-- Block DMA with strict IOMMU and kernel memory reads with lockdown
+- Block DMA with strict IOMMU and, on Ubuntu, kernel memory reads with lockdown
 - Disable magic SysRq
 
 ### TPM unattended unlock
@@ -310,7 +310,7 @@ This file is the source of truth for the desired system state and its major deci
 - Automatically register Stalwart users in Immich and manage administrator grants explicitly
 - Use supported provider logout and manage account permissions within Immich
 - Use native stdout/stderr logging for collection by Alloy
-- Run container root inside a Kubernetes user namespace
+- Run the Immich server as a dedicated non-root UID
 
 ## ARR stack
 
@@ -330,7 +330,8 @@ This file is the source of truth for the desired system state and its major deci
 - Apply the shared quality policy to Sonarr and Radarr
     * Create or update a `private-cloud` quality profile in each application during installation
     * Allow standard HDTV, WEB, and Blu-ray qualities from 720p through the selected resolution
-    * Exclude remux, raw, disc, and low-quality theatrical sources
+    * Rank Blu-ray above WEB above HDTV, with remux below them and above lower resolutions
+    * Exclude raw, disc, and low-quality theatrical sources
     * Use Blu-ray at the selected resolution as the automatic upgrade cutoff
     * Select the `private-cloud` profile when adding series or movies and configuring import lists
 
@@ -349,11 +350,13 @@ This file is the source of truth for the desired system state and its major deci
 ### Prowlarr
 
 - Select indexer providers and credentials during operator setup
+- Require at least five seeders in Prowlarr app profiles and ARR torrent indexers
 
 ### qBittorrent
 
 - Mount the shared media library writable
-- Bind qBittorrent to tun0, disable UPnP, and enable anonymous mode
+- Bind qBittorrent to wg0, disable UPnP, and enable anonymous mode on every start
+- Stop seeding at ratio 0 and cap active downloads and torrents at six
 - Use the `private-cloud` WebUI username with the Vault-managed qBittorrent password
 - Enable file logging and forward /config/qBittorrent/logs/qbittorrent.log through the file-logs sidecar
 - Mount source logs read-only in the sidecar and persist read positions on the qBittorrent dataset
@@ -363,6 +366,7 @@ This file is the source of truth for the desired system state and its major deci
 ### AirVPN WireGuard gateway
 
 - Route guarded media external traffic and DNS through an AirVPN WireGuard tunnel, with qBittorrent in the gateway pod on a forwarded port and per-pod tun2socks helpers for the other applications
+- Serve the tun2socks helpers through a Shadowsocks proxy in the gateway pod
 - Block direct Internet fallback when the VPN fails
 - Select AirVPN servers by configured country from gluetun's built-in server list without DNS outside the tunnel
 - Let gluetun's firewall pin traffic outside the tunnel to the selected server's WireGuard UDP port
@@ -402,7 +406,7 @@ This file is the source of truth for the desired system state and its major deci
     * Run the media VPN gateway pod inside a Kubernetes user namespace
     * Keep the tun2socks-guarded ARR pods out of user namespaces because the `/dev/net/tun` mount cannot be idmapped
     * Map user-namespaced root to an unprivileged host UID
-    * Preserve the container startup capabilities required by AFFiNE and OnlyOffice inside their user namespaces
+    * Preserve the container startup capabilities required by OnlyOffice inside its user namespace
 - Drop Linux capabilities except for workload-specific startup and networking requirements
 - Retain NET_RAW for Zabbix ICMP checks and NET_BIND_SERVICE for services binding privileged ports
 - Reserve host access and network administration for networking, GPU support, and log collection workloads
@@ -449,7 +453,7 @@ This file is the source of truth for the desired system state and its major deci
 - Enable structured Traefik service and access logs on stdout
 - Disable the Traefik dashboard and leave unknown HTTPS hosts without a route
 - Give Traefik a second VPN entrypoint that only the AmneziaWG pod may reach
-- Attach one-year HSTS without subdomains or preload, nosniff, and a strict-origin referrer policy on both entrypoints
+- Attach one-year HSTS without subdomains or preload, nosniff, and a strict-origin-when-cross-origin referrer policy on both entrypoints
 - Admit only configured local networks to local-only routes on the shared HTTPS entrypoint
 - Serve local-only routes on the VPN entrypoint so peers keep access without trusting other pods
 - Publish Zabbix, OpenObserve, and the Stalwart `/admin` console only to local networks and VPN peers
@@ -555,13 +559,15 @@ This file is the source of truth for the desired system state and its major deci
     * Warn on ZFS error that has been fixed (scrub or normal operation)
     * Alert on unfixed ECC error
     * Warn on ECC error that has been fixed
+    * Warn on Kubernetes workload container restarts
+    * Warn on disabled pool autotrim and L2ARC I/O or checksum errors
 - Link active Linux, SMART, ZFS, ECC, and Kubernetes workload templates to `private-cloud-zabbix`, the Zabbix host name from the service catalog
 - Maintain the Private cloud dashboard with Overview, Storage, Dataset capacity, Disks, Workloads, and Services pages
     * Build the Dataset capacity page from the enabled dataset catalog
 - Alert on stale collectors, old snapshots, overdue scrubs, and unavailable ECC telemetry
 - Email Warning, Average, High, and Disaster problems directly to Stalwart when notifications are enabled
 - Use native stdout/stderr for Zabbix containers
-- Send Zabbix problem, recovery, and hourly reminder emails to the local Stalwart mailbox
+- Send Zabbix problem, recovery, and daily reminder emails to the local Stalwart mailbox
 - Retry Zabbix email delivery up to ten times at one-minute intervals
 - Pause Zabbix notifications for suppressed problems during maintenance
 
@@ -571,7 +577,9 @@ This file is the source of truth for the desired system state and its major deci
 - Deploy digest-pinned Grafana Alloy as one node collector in observability
 - Create tank/secure/no-backup/k0s/services/alloy with a configurable 5G initial quota and dedicated 10Ti PV/PVC
 - Collect workload containers, init containers, sidecars, host journal entries, and Kubernetes events
-    * Retain journal records for the kernel, k0s, ZFS, SSH, Zabbix Agent, systemd units, and logging heartbeat
+    * Retain journal records for the kernel, k0s, ZFS, SSH, Zabbix Agent, zrepl, private-cloud units, systemd units, and logging heartbeat
+    * Retain cron, snapd, AppArmor, NetworkManager, and user manager journal records
+    * Collect sudo, su, login, sshd, and logind records as `host-auth`
     * Collect host collector errors identified by private-cloud-zabbix-* syslog names
 - Keep applications on native stdout/stderr wherever supported
     * Use file-forwarding sidecars only for logs unavailable on stdout/stderr

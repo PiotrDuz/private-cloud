@@ -1,4 +1,4 @@
-schema_version: 20
+schema_version: 21
 private_cloud:
   domain: example.com
   admin_email: admin@example.com
@@ -146,7 +146,6 @@ private_cloud:
   notifications:
     from_address: user@example.com
   boot_integrity:
-    extra_pcrs: [1]
     extra_drivers: []
   backup:
     # The backup server peer pulls zrepl snapshots from this port on the host LAN address through AmneziaWG.

@@ -41,7 +41,7 @@ def enroll_boot_integrity(configuration: Mapping[str, Any]) -> str:
     if not confirm_enrollment(inventory, gateway):
         return "pending: enrollment declined"
     passphrase = prompt_secret("LUKS recovery passphrase", confirm=False)
-    arm(configuration, build, inventory, gateway, passphrase)
+    arm(build, inventory, gateway, passphrase)
     return "enrolled; reboot to verify the unattended unlock"
 
 
@@ -143,10 +143,10 @@ def confirm_enrollment(inventory: str, gateway: str) -> bool:
     return prompt_bool("Unplug every external USB device except the root disk path first; enroll with exactly these devices", False)
 
 
-def arm(configuration: Mapping[str, Any], build: Mapping[str, str], inventory: str, gateway: str, passphrase: str) -> None:
+def arm(build: Mapping[str, str], inventory: str, gateway: str, passphrase: str) -> None:
     device, _ = luks_target()
     salt, key = secrets.token_hex(32), secrets.token_hex(32)
-    measured = {index: tpm_nv.read_pcr(index) for index in pcr_selection(configuration)}
+    measured = {index: tpm_nv.read_pcr(index) for index in tpm_nv.BASE_PCRS}
     measured[tpm_nv.MEASURED_PCR] = bytes.fromhex(build["pcr11_enter_initrd"])
     measurement = hashlib.sha256(f"{salt}\n{inventory}\n{gateway}\n".encode()).digest()
     record = bytes.fromhex(salt) + bytes.fromhex(gateway) + hashlib.sha256(f"{inventory}\n".encode()).digest()
@@ -172,10 +172,6 @@ def replace_luks_slot(device: str, passphrase: str, key: str) -> None:
     finally:
         old.unlink(missing_ok=True)
         new.unlink(missing_ok=True)
-
-
-def pcr_selection(configuration: Mapping[str, Any]) -> list[int]:
-    return sorted({*tpm_nv.BASE_PCRS, *configuration["extra_pcrs"]})
 
 
 def luks_target() -> tuple[str, str]:

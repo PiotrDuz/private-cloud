@@ -1,0 +1,7 @@
+---
+system_kernel_command_line:
+  # Debian loads ZFS from unsigned DKMS modules, which lockdown refuses.
+  - "{{ 'lockdown=confidentiality' if ansible_facts.distribution == 'Ubuntu' else '' }}"
+  - intel_iommu=on
+  - iommu.strict=1
+system_grub_drop_in: /etc/default/grub.d/90-private-cloud.cfg

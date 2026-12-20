@@ -47,7 +47,7 @@ LUKS_KEY_FILE = RUNTIME_DIRECTORY / "luks-key"
 INSTALLER_LOG = RUNTIME_DIRECTORY / "installer.log"
 SERVICE_CATALOG = Path(__file__).resolve().parent / "service_catalog.yml"
 MODES = ("create", "update", "reapply", "rotate", "validate")
-CURRENT_SCHEMA_VERSION = 20
+CURRENT_SCHEMA_VERSION = 21
 CURRENT_SECRETS_SCHEMA_VERSION = 9
 SECRET_SCHEMAS = {
     "storage": {"encryption_passphrase"},
@@ -788,7 +788,7 @@ def validate_resolved_configuration(configuration: Mapping[str, Any]) -> None:
 
 
 def validate_boot_integrity(boot_integrity: Any) -> None:
-    if not isinstance(boot_integrity, dict) or set(boot_integrity) != {"interface", "host_address", "gateway_ip", "extra_pcrs", "extra_drivers"}:
+    if not isinstance(boot_integrity, dict) or set(boot_integrity) != {"interface", "host_address", "gateway_ip", "extra_drivers"}:
         raise InstallerError("Boot integrity configuration has missing or unknown keys")
     if not re.fullmatch(r"[a-z][a-z0-9]{0,14}", str(boot_integrity["interface"])):
         raise InstallerError("Invalid boot_integrity.interface")
@@ -799,9 +799,6 @@ def validate_boot_integrity(boot_integrity: Any) -> None:
         raise InstallerError("Invalid boot_integrity.host_address or boot_integrity.gateway_ip") from error
     if "/" not in boot_integrity["host_address"] or gateway not in host.network or gateway == host.ip:
         raise InstallerError("The boot_integrity gateway must be another address in the host network")
-    extra_pcrs = boot_integrity["extra_pcrs"]
-    if not isinstance(extra_pcrs, list) or any(type(value) is not int or value not in {1, 5} for value in extra_pcrs) or len(set(extra_pcrs)) != len(extra_pcrs):
-        raise InstallerError("boot_integrity.extra_pcrs must be a unique list drawn from 1 and 5")
     extra_drivers = boot_integrity["extra_drivers"]
     if not isinstance(extra_drivers, list) or any(not isinstance(value, str) or not re.fullmatch(r"[a-z0-9_]+", value) for value in extra_drivers):
         raise InstallerError("boot_integrity.extra_drivers must be a list of kernel module names")

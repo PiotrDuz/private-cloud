@@ -1,0 +1,2 @@
+# Managed by private-cloud Ansible; boot integrity carries the same tokens in the UKI.
+GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT {{ system_kernel_command_line | select | join(' ') }}"

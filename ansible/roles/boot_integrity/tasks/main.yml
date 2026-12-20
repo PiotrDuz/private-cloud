@@ -136,20 +136,6 @@
     mode: '0644'
   loop: [getty@, serial-getty@, console-getty]
 
-- name: Disable magic SysRq
-  ansible.builtin.copy:
-    src: sysctl.conf
-    dest: /etc/sysctl.d/90-private-cloud.conf
-    owner: root
-    group: root
-    mode: '0644'
-  register: boot_integrity_sysctl
-
-- name: Apply the SysRq setting
-  ansible.builtin.command: sysctl --system
-  when: boot_integrity_sysctl.changed
-  changed_when: true
-
 - name: Block automatic boot-chain updates
   ansible.builtin.copy:
     src: 52private-cloud-boot-chain

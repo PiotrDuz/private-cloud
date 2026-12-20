@@ -56,3 +56,21 @@
     fail_msg: Snap packages still refresh automatically.
   when: system_validation_snap.stat.exists
 
+
+- name: Require disabled magic SysRq
+  ansible.builtin.command: cat /proc/sys/kernel/sysrq
+  register: system_validation_sysrq
+  changed_when: false
+  failed_when: system_validation_sysrq.stdout | trim != '0'
+
+- name: Read the running kernel command line
+  ansible.builtin.slurp:
+    src: /proc/cmdline
+  register: system_validation_cmdline
+
+- name: Require strict IOMMU and kernel lockdown after the next reboot
+  ansible.builtin.assert:
+    that: system_kernel_command_line | select | difference((system_validation_cmdline.content | b64decode).split()) | length == 0
+    fail_msg: The running kernel lacks the managed command line tokens; reboot to apply them.
+  # A command line written in this run takes effect only after the next reboot.
+  when: system_grub_command_line is not defined or system_grub_command_line is not changed

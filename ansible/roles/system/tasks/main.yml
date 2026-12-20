@@ -75,5 +75,48 @@
   loop: "{{ (system_active_swaps.content | b64decode).splitlines()[1:] }}"
   when: item.split()[1] == 'file'
 
+- name: Disable magic SysRq
+  ansible.builtin.copy:
+    src: sysctl.conf
+    dest: /etc/sysctl.d/90-private-cloud.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: system_sysctl
+
+- name: Apply the SysRq setting
+  ansible.builtin.command: sysctl --system
+  when: system_sysctl.changed
+  changed_when: true
+
+- name: Find the GRUB configuration generator
+  ansible.builtin.stat:
+    path: /usr/sbin/update-grub
+  register: system_update_grub
+
+- name: Create the GRUB drop-in directory
+  ansible.builtin.file:
+    path: "{{ system_grub_drop_in | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: system_update_grub.stat.exists
+
+- name: Add strict IOMMU and kernel lockdown to the GRUB command line
+  ansible.builtin.template:
+    src: grub.cfg.j2
+    dest: "{{ system_grub_drop_in }}"
+    owner: root
+    group: root
+    mode: "0644"
+  register: system_grub_command_line
+  when: system_update_grub.stat.exists
+
+- name: Regenerate the GRUB configuration
+  ansible.builtin.command: update-grub
+  when: system_grub_command_line is changed
+  changed_when: true
+
 - name: Validate host system configuration
   ansible.builtin.include_tasks: ../validation/main.yml

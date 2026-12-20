@@ -2,7 +2,7 @@
 - name: Require the supported public schema version
   ansible.builtin.assert:
     that:
-      - schema_version == 20
+      - schema_version == 21
     fail_msg: Public configuration schema version is unsupported
 
 - name: Require supported Debian-family target
@@ -51,7 +51,7 @@
       - (private_cloud.zabbix.keys() | list | sort) == ['admin_username', 'storage_size']
       - (private_cloud.logging.keys() | list | sort) == ['alloy_max_ram', 'alloy_storage_size', 'hostname', 'openobserve_max_ram', 'openobserve_storage_size', 'retention_days']
       - (private_cloud.notifications.keys() | list) == ['from_address']
-      - (private_cloud.boot_integrity.keys() | list | sort) == ['extra_drivers', 'extra_pcrs', 'gateway_ip', 'host_address', 'interface']
+      - (private_cloud.boot_integrity.keys() | list | sort) == ['extra_drivers', 'gateway_ip', 'host_address', 'interface']
       - (private_cloud.backup.keys() | list | sort) == ['listen_address', 'listen_port']
     fail_msg: Public configuration has missing or unknown nested keys
 

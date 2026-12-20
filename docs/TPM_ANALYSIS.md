@@ -124,9 +124,7 @@ The operator then needs two secrets at the console: the LUKS recovery passphrase
 | 11 | UKI sections and the boot phase | Kernel, initrd, or command line change; after leaving the initrd |
 | 15 | Salted hardware and gateway inventory from the initrd | Any device, disk, NIC, or gateway change |
 
-- Bind the key to PCRs 0, 1, 2, 4, 7, 11, and 15 by default.
-- Remove PCR 1 from `extra_pcrs` only if it changes across cold boots on this board.
-- Add PCR 5 only if its value stays identical across three cold boots on this board.
+- Bind the key to PCRs 0, 1, 2, 4, 7, 11, and 15.
 - Predict PCR 11 for the `enter-initrd` phase with `systemd-measure calculate`.
 - Use literal PCR values, not a signed PCR policy.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Set file logging, the tunnel binding and peer port, seeding and queue limits, anonymous mode, and WebUI credentials before qBittorrent starts without replacing other settings."""
+"""Set file logging, the tunnel binding and peer port, seeding and queue limits, anonymous mode, UPnP off, and WebUI credentials before qBittorrent starts without replacing other settings."""
 import configparser
 import io
 import json
@@ -24,6 +24,7 @@ def main():
                        "Session\\MaxActiveDownloads": "6", "Session\\MaxActiveTorrents": "6",
                        "Session\\IgnoreSlowTorrentsForQueueing": "true"},
         "Preferences": {
+            "Connection\\UPnP": "false",
             "WebUI\\Username": "private-cloud",
             "WebUI\\Password_PBKDF2": password_value(
                 os.environ["QBITTORRENT_PASSWORD"],
