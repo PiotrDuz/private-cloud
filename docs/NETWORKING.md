@@ -160,10 +160,7 @@ The external inbox remains the only Internet receiver; no inbound SMTP port is p
 
 JMAP, web access, and administration use the mail hostname on Traefik HTTPS TCP `443`. Only the `/admin` console is limited to local networks and VPN peers; JMAP, including the JMAP management API, `/account`, `/api/`, `/auth/`, and discovery stay public. Stalwart relays non-local outbound messages through the configured external `inbox.eu` SMTP service.
 
-Stalwart owns its mail certificate lifecycle. It uses a dedicated Cloudflare DNS token to complete Let's Encrypt DNS-01 challenges for the mail hostname. The Stalwart certificate token and DDNS token are separate credentials:
-
-- The Stalwart token proves DNS control during certificate issuance and renewal.
-- The DDNS token updates the configured public A records when the WAN address changes.
+Stalwart has no certificate of its own. Traefik's certificate covers the mail hostname, and Stalwart manages no DNS records.
 
 The primary domain's MX records point at the external inbox provider. The operator must still publish SPF, DKIM, and DMARC records for the external receiving and outbound-relay design. The home address needs no PTR record because outbound mail leaves through the relay.
 
@@ -227,7 +224,7 @@ A peer without UI firewall entries reaches everything under the NetworkPolicy ce
 
 ## Cloudflare DDNS
 
-A CronJob in `dns-system` discovers the current public IPv4 address and updates only the configured Cloudflare A records. It uses a token distinct from both Traefik ACME and Stalwart ACME.
+A CronJob in `dns-system` discovers the current public IPv4 address and updates only the configured Cloudflare A records. It uses a token distinct from Traefik ACME.
 
 Each run corrects the record content, sets `proxied` to false, and sets the TTL to 300 seconds. It refuses any discovered address that is not a public IPv4 address.
 

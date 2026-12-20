@@ -442,7 +442,6 @@ def collect_missing_secrets(configuration: dict[str, Any], public: dict[str, Any
         ("stalwart", "admin_password"): "Stalwart administrator password (at least 16 characters)",
         ("stalwart", "mailbox_password"): "Stalwart mailbox password (at least 16 characters)",
         ("stalwart", "relay_password"): "inbox.eu SMTP password",
-        ("stalwart", "certificate_dns_api_token"): "Stalwart Cloudflare certificate DNS API token",
         ("logging", "admin_password"): "OpenObserve administrator password (at least 32 characters)",
         ("zabbix", "database_password"): "Zabbix database password",
         ("zabbix", "admin_password"): "Zabbix administrator password (at least 16 characters)",
@@ -474,7 +473,6 @@ def update_secrets(configuration: dict[str, Any], stages: dict[str, bool]) -> di
         ("stalwart", "admin_password"),
         ("stalwart", "mailbox_password"),
         ("stalwart", "relay_password"),
-        ("stalwart", "certificate_dns_api_token"),
         ("onlyoffice", "jwt_secret"),
         ("opencloud", "wopi_secret"),
         ("grist", "database_password"),
@@ -499,7 +497,7 @@ def update_secrets(configuration: dict[str, Any], stages: dict[str, bool]) -> di
 
 def rotate_secrets(configuration: dict[str, Any], stages: dict[str, bool]) -> dict[str, Any]:
     result = _copy_mapping(configuration)
-    names = "meilisearch stalwart_database stalwart_admin mailbox relay stalwart_dns onlyoffice opencloud_wopi grist_database grist_session grist_boot grist_oidc_cookie affine_database immich_database zabbix_database zabbix_agent_psk cloudflare_acme cloudflare_ddns wireguard_private_key wireguard_preshared_key media_proxy qbittorrent"
+    names = "meilisearch stalwart_database stalwart_admin mailbox relay onlyoffice opencloud_wopi grist_database grist_session grist_boot grist_oidc_cookie affine_database immich_database zabbix_database zabbix_agent_psk cloudflare_acme cloudflare_ddns wireguard_private_key wireguard_preshared_key media_proxy qbittorrent"
     selected = prompt_line(f"Secrets to rotate ({names})", "all").split()
     supported = {"all", *names.split()}
     if set(selected) - supported:
@@ -512,7 +510,6 @@ def rotate_secrets(configuration: dict[str, Any], stages: dict[str, bool]) -> di
         "stalwart_admin": ("stalwart", "admin_password"),
         "mailbox": ("stalwart", "mailbox_password"),
         "relay": ("stalwart", "relay_password"),
-        "stalwart_dns": ("stalwart", "certificate_dns_api_token"),
         "zabbix_database": ("zabbix", "database_password"),
         "zabbix_agent_psk": ("zabbix", "agent_psk"),
         "onlyoffice": ("onlyoffice", "jwt_secret"),

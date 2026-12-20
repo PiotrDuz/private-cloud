@@ -187,7 +187,7 @@ This file is the source of truth for the desired system state and its major deci
 - Deliver new mail to the mailbox over loopback SMTP with Proxy Protocol v2 naming the original client
 - Take the original client from the provider's own top Received headers so SPF and iprev see the real sender
 - Publish no inbound SMTP port
-- Use Let's Encrypt DNS-01 and a dedicated Cloudflare token for the Stalwart certificate
+- Serve Stalwart without its own certificate; clients use JMAP through Traefik
 - Keep IMAPS 993 and submission ports 465 and 587 unexposed
 - Configure the inbox.eu SMTP relay
     * Deliver local-domain mail locally and route other outbound mail through inbox.eu
@@ -526,7 +526,7 @@ This file is the source of truth for the desired system state and its major deci
 - Keep infrastructure metrics and metric alerts in Zabbix
 - Keep ZFS, ECC, and SMART metric results in Zabbix while forwarding collector failures as logs
 - Alert on the unlock result, Secure Boot, and tripwire state when boot integrity is enabled
-- Check enabled HTTPS and Stalwart SMTP STARTTLS certificates through Zabbix with expiry alerts at 21 and 7 days
+- Check enabled HTTPS certificates through Zabbix with expiry alerts at 21 and 7 days
 - Keep Alloy health, retry, and dropped-entry monitoring in Zabbix
 - Run the Zabbix Alloy and certificate collector without sudo or OpenObserve administrator credentials
 

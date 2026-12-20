@@ -48,12 +48,12 @@ INSTALLER_LOG = RUNTIME_DIRECTORY / "installer.log"
 SERVICE_CATALOG = Path(__file__).resolve().parent / "service_catalog.yml"
 MODES = ("create", "update", "reapply", "rotate", "validate")
 CURRENT_SCHEMA_VERSION = 21
-CURRENT_SECRETS_SCHEMA_VERSION = 9
+CURRENT_SECRETS_SCHEMA_VERSION = 10
 SECRET_SCHEMAS = {
     "storage": {"encryption_passphrase"},
     "postgres": {"admin_password"},
     "meilisearch": {"master_key"},
-    "stalwart": {"database_password", "admin_password", "mailbox_password", "relay_password", "certificate_dns_api_token"},
+    "stalwart": {"database_password", "admin_password", "mailbox_password", "relay_password"},
     "zabbix": {"database_password", "admin_password", "agent_psk"},
     "onlyoffice": {"jwt_secret"},
     "opencloud": {"admin_password", "wopi_secret"},
@@ -164,7 +164,7 @@ DERIVED_KEYS = {
     ("grist",): {"hostname", "default_email"},
     ("affine",): {"hostname", "admin_email"},
     ("immich",): {"hostname", "timezone", "admin_email"},
-    ("stalwart",): {"domain", "hostname", "acme_contact"},
+    ("stalwart",): {"domain", "hostname"},
     ("logging",): {"hostname"},
     ("boot_integrity",): {"interface", "host_address", "gateway_ip"},
     ("backup",): {"listen_address"},
@@ -375,7 +375,6 @@ def resolve_public_configuration(configuration: Mapping[str, Any]) -> dict[str, 
     cloud["stalwart"].update({
         "domain": domain,
         "hostname": hostnames["stalwart"],
-        "acme_contact": admin_email,
     })
     cloud["boot_integrity"].update({"interface": lan["interface"], "host_address": lan["address"], "gateway_ip": lan["gateway"]})
     cloud["backup"]["listen_address"] = str(lan_address.ip)
@@ -703,7 +702,7 @@ def validate_resolved_configuration(configuration: Mapping[str, Any]) -> None:
     stalwart = cloud["stalwart"]
     expected_stalwart = {
         "storage_size", "max_ram", "domain", "hostname",
-        "acme_contact", "admin_username", "mailbox_username", "relay_host", "relay_port", "relay_implicit_tls", "relay_username",
+        "admin_username", "mailbox_username", "relay_host", "relay_port", "relay_implicit_tls", "relay_username",
     }
     if not isinstance(stalwart, dict) or set(stalwart) != expected_stalwart:
         raise InstallerError("Stalwart configuration has missing or unknown keys")
@@ -716,9 +715,8 @@ def validate_resolved_configuration(configuration: Mapping[str, Any]) -> None:
         raise InstallerError("Stalwart hostname must be a subdomain of domain")
     if stalwart["relay_host"].count(".") < 2:
         raise InstallerError("Stalwart relay_host must be a host inside the provider domain, such as mail.inbox.eu")
-    for key in ("acme_contact", "relay_username"):
-        if not isinstance(stalwart.get(key), str) or not EMAIL_PATTERN.fullmatch(stalwart[key]):
-            raise InstallerError(f"Invalid stalwart.{key}")
+    if not isinstance(stalwart.get("relay_username"), str) or not EMAIL_PATTERN.fullmatch(stalwart["relay_username"]):
+        raise InstallerError("Invalid stalwart.relay_username")
     for key in ("admin_username", "mailbox_username"):
         if not isinstance(stalwart.get(key), str) or not MAILBOX_PATTERN.fullmatch(stalwart[key]):
             raise InstallerError(f"Invalid stalwart.{key}")
@@ -868,9 +866,6 @@ def validate_secrets_configuration(configuration: Mapping[str, Any], stages: Map
     proxy_password = secrets_root.get("media", {}).get("proxy_password")
     if proxy_password is not None and not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", proxy_password):
         raise InstallerError("The media VPN proxy password must contain 16 to 64 URL-safe characters")
-    certificate_token = secrets_root.get("stalwart", {}).get("certificate_dns_api_token")
-    if certificate_token is not None and len(certificate_token) < 20:
-        raise InstallerError("The Stalwart certificate DNS API token must contain at least 20 characters")
     admin_password = secrets_root.get("logging", {}).get("admin_password")
     if admin_password is not None and len(admin_password) < 32:
         raise InstallerError("OpenObserve administrator password must contain at least 32 characters")

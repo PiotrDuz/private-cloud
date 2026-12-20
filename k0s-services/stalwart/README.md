@@ -3,7 +3,7 @@
 The Stalwart service is managed by `ansible/roles/stalwart`.
 
 - The installer reads `private_cloud.stalwart` from the public configuration.
-- The encrypted configuration holds database, mailbox, administrator, relay, and Cloudflare credentials.
+- The encrypted configuration holds database, mailbox, administrator, and relay credentials.
 - The dataset is `tank/secure/backup/k0s/services/stalwart`.
 - The dataset has a quota and a dedicated `10Ti` PV.
 - PostgreSQL stores metadata and the PV stores message blobs.
@@ -18,10 +18,9 @@ The Stalwart service is managed by `ansible/roles/stalwart`.
 - The HTTP listener reads the client address from `X-Forwarded-For` (`Http.useXForwarded`).
 - Stalwart cannot limit forwarded headers by source, so a network policy limits TCP `8080` to Traefik and the configuration Job.
 - The `strip-forwarded` Traefik middleware drops client-supplied `Forwarded` headers.
-- Stalwart obtains and renews its certificate with Let's Encrypt DNS-01.
-- DNS-01 propagation checks use the pod resolver, so no public port `53` egress is needed.
-- The certificate workflow uses its dedicated Cloudflare DNS token.
-- Automatic DNS publishes only TLSA, because Stalwart's CAA `accounturi` record would block Traefik's certificate for the same hostname.
+- Stalwart has no certificate of its own; Traefik terminates TLS for the mail hostname.
+- Stalwart manages no DNS records.
+- The loopback SMTP listener for fetched mail runs without TLS.
 - Submission ports `465` and `587` and IMAPS `993` are not published.
 
 ## Inbound mail

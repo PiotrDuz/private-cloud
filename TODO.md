@@ -63,7 +63,7 @@
 - [ ] Validate ARR API connections and library-folder access.
 - [ ] Validate Jellyfin library scans, playback, and metadata downloads.
 - [x] Require publicly trusted certificates with more than 14 days remaining.
-- [ ] Observe a completed Let's Encrypt renewal for Traefik and Stalwart.
+- [ ] Observe a completed Let's Encrypt renewal for Traefik.
 - [x] Validate primary-domain MX, SPF, and DMARC records through public resolvers.
 - [ ] Validate the provider-specific DKIM record.
 - [ ] Validate host firewall reachability from WAN and local networks.

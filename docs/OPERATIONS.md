@@ -164,7 +164,7 @@ Account deletion is manual in each application; OIDC does not synchronize accoun
 
 ## Certificates and mail
 
-Traefik renews HTTPS certificates automatically; Stalwart renews its SMTP STARTTLS certificate independently through Cloudflare DNS-01.
+Traefik renews HTTPS certificates automatically, including the mail hostname.
 
 | Weekly check | What to inspect |
 | --- | --- |
@@ -174,8 +174,7 @@ Traefik renews HTTPS certificates automatically; Stalwart renews its SMTP STARTT
 
 - Investigate certificates with fewer than 21 days remaining and no successful renewal.
 - Treat fewer than 7 days remaining as urgent.
-- Check the affected service's Cloudflare token and outbound connectivity after renewal failures.
-- Check SMTP separately because the mail website presents Traefik's certificate.
+- Check Traefik's Cloudflare token and outbound connectivity after renewal failures.
 - Zabbix certificate checks run whenever the Zabbix Agent stage is enabled, independently of logging.
 
 ## Email alerts

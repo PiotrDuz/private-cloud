@@ -86,7 +86,7 @@ The `boot_integrity` stage implements the TPM unlock described in [TPM_ANALYSIS.
 
 - [ ] Point the domain's authoritative DNS to Cloudflare before deployment.
 - [ ] Use a registered domain, a reachable AirVPN WireGuard endpoint, and a public SMTP relay; validation rejects private or reserved substitutes.
-- [ ] Create separate zone-scoped Cloudflare tokens for DDNS, Traefik ACME, and Stalwart ACME.
+- [ ] Create separate zone-scoped Cloudflare tokens for DDNS and Traefik ACME.
 - [ ] Reserve `private_cloud.networking.lan.address` for the host on the router.
 - [ ] Provide a physical Intel iGPU or supported PCI passthrough before enabling Intel GPU workloads.
 - [ ] Select Immich CPU acceleration and disable the Intel GPU stage on VMware Workstation.
@@ -269,7 +269,7 @@ Repository implementation is not evidence of live enforcement. Before exposure:
 - [ ] Verify OpenCloud, Grist, AFFiNE, and Immich complete a Stalwart OIDC login.
 - [ ] Verify Grist login, the `/oauth2/callback` exchange, and logout through oauth2-proxy.
 - [ ] Verify Grist rejects forged `X-Forwarded-User` headers from clients.
-- [ ] Validate Traefik and Stalwart certificate issuance and renewal paths against the real Let's Encrypt service.
+- [ ] Validate Traefik certificate issuance and renewal paths against the real Let's Encrypt service.
 - [ ] Confirm Immich, AFFiNE, and Jellyfin answer with the installer-claimed administrators once published.
 - [ ] Send a message to the external inbox and confirm the IMAP follower delivers it to Stalwart.
 - [ ] Confirm Proxy Protocol preserves the sender address in Stalwart.
@@ -313,7 +313,7 @@ Complete the external prerequisites above before the first installation, or the 
 - The IMAP follower checked the provider INBOX within the last 15 minutes.
 - The primary-domain MX points away from Stalwart.
 - The primary domain publishes SPF and DMARC records.
-- Traefik, Stalwart, and DDNS use the production Let's Encrypt and Cloudflare endpoints.
+- Traefik and DDNS use the production Let's Encrypt and Cloudflare endpoints.
 - Stalwart uses the external SMTP relay for non-local outbound mail.
 - Guarded media traffic exits through the VPN with an address different from the home WAN address.
 - OpenCloud discovery and every enabled client callback are accepted.
